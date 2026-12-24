@@ -143,6 +143,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               onSubmitted: (value) {
+  _searchMedicines(value);
+},
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('سيتم ربط البحث بقاعدة البيانات: $value')),
                 );
