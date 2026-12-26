@@ -1,5 +1,6 @@
 
 
+
 name: PharmaGuide Egypt Build
 
 on:
@@ -8,26 +9,39 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ github.token }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Generate iOS platform
+      - name: Generate Android and iOS platforms
         working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: flutter create --platforms=ios .
+        run: flutter create --platforms=android,ios .
 
       - name: Install dependencies
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: flutter pub get
+
+      - name: Save iOS files to GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PharmaGuide_Egypt_v0_1/mobile/ios
+          git commit -m "Add iOS platform files" || echo "No changes"
+          git push
 
       - name: Build iOS without signing
         working-directory: PharmaGuide_Egypt_v0_1/mobile
