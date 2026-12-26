@@ -5,6 +5,7 @@
 
 
 
+
 name: PharmaGuide Egypt Build
 
 on:
@@ -31,16 +32,18 @@ jobs:
         with:
           channel: stable
 
-      - name: Install Pillow
+      - name: Install Pillow safely
         run: |
-          python3 -m pip install --user Pillow
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install Pillow
 
-      - name: Create pharmacy icon automatically
+      - name: Create pharmacy icon
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
           mkdir -p assets/icon
 
-          python3 - <<'PY'
+          ../../.venv/bin/python - <<'PY'
           from PIL import Image, ImageDraw
           import math
 
@@ -49,51 +52,31 @@ jobs:
           d = ImageDraw.Draw(im)
 
           gold = (232, 190, 94, 255)
-          light_gold = (255, 225, 160, 255)
+          light = (255, 225, 160, 255)
 
-          d.rounded_rectangle(
-              (30, 30, 994, 994),
-              radius=190,
-              outline=gold,
-              width=18
-          )
+          d.rounded_rectangle((30,30,994,994), radius=190, outline=gold, width=18)
+          d.arc((260,550,764,850), 0, 180, fill=gold, width=38)
+          d.line((285,700,739,700), fill=gold, width=30)
+          d.line((512,230,512,700), fill=light, width=13)
 
-          # Pharmacy bowl
-          d.arc((260, 550, 764, 850), 0, 180, fill=gold, width=38)
-          d.line((285, 700, 739, 700), fill=gold, width=30)
-
-          # Staff
-          d.line((512, 230, 512, 700), fill=light_gold, width=13)
-
-          # Serpent
           pts = []
           for i in range(300):
               t = i / 299
-              x = 512 + 105 * math.sin(2 * math.pi * t)
-              y = 260 + 380 * t
-              pts.append((x, y))
+              pts.append((512 + 105*math.sin(2*math.pi*t), 260 + 380*t))
 
           d.line(pts, fill=gold, width=42, joint="curve")
-
-          # Snake head
-          d.ellipse((465, 185, 559, 275), fill=gold)
-          d.polygon(
-              [(480, 215), (455, 165), (515, 195)],
-              fill=gold
-          )
-
-          # Eye
-          d.ellipse((530, 210, 543, 223), fill=(8, 65, 53, 255))
+          d.ellipse((465,185,559,275), fill=gold)
+          d.polygon([(480,215),(455,165),(515,195)], fill=gold)
+          d.ellipse((530,210,543,223), fill=(8,65,53,255))
 
           im.convert("RGB").save("assets/icon/app_icon.png")
           PY
 
       - name: Install icon generator
         working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: |
-          flutter pub add --dev flutter_launcher_icons
+        run: flutter pub add --dev flutter_launcher_icons
 
-      - name: Configure app icons
+      - name: Generate app icons
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
           cat >> pubspec.yaml <<'EOF'
@@ -104,11 +87,10 @@ jobs:
             image_path: assets/icon/app_icon.png
             remove_alpha_ios: true
           EOF
-
           flutter pub get
           dart run flutter_launcher_icons
 
-      - name: Recreate clean iOS project
+      - name: Recreate iOS project
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
           rm -rf ios
@@ -120,12 +102,18 @@ jobs:
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: flutter pub get
 
+      - name: Validate iOS project
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+        run: |
+          plutil -lint ios/Runner.xcodeproj/project.pbxproj
+          xcodebuild -list -project ios/Runner.xcodeproj
+
       - name: Save generated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f PharmaGuide_Egypt_v0_1/mobile
-          git commit -m "Generate PharmaGuide app icons and iOS project" || echo "No changes"
+          git commit -m "Generate PharmaGuide icons and iOS project" || echo "No changes"
           git push
 
       - name: Build Android
@@ -136,13 +124,13 @@ jobs:
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: flutter build ios --release --no-codesign
 
-      - name: Upload Android APK
+      - name: Upload Android
         uses: actions/upload-artifact@v4
         with:
           name: PharmaGuide-Egypt-Android
           path: PharmaGuide_Egypt_v0_1/mobile/build/app/outputs/flutter-apk/app-release.apk
 
-      - name: Upload iOS Build
+      - name: Upload iOS
         uses: actions/upload-artifact@v4
         with:
           name: PharmaGuide-Egypt-iOS
