@@ -3,7 +3,8 @@
 
 
 
-name: PharmaGuide Egypt iOS Build
+
+name: PharmaGuide Egypt Build
 
 on:
   workflow_dispatch:
@@ -21,46 +22,71 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          token: ${{ github.token }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Recreate clean iOS project
+      - name: Create pharmacy icon automatically
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
-          rm -rf ios
-          flutter create --platforms=ios .
-          
-          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'PharmaGuide Egypt'" ios/Runner/Info.plist || \
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'PharmaGuide Egypt'" ios/Runner/Info.plist
+          mkdir -p assets/icon
+          python3 - <<'PY'
+          import math
+          from PIL import Image, ImageDraw
+          S = 1024
+          im = Image.new("RGBA", (S,S), (8,65,53,255))
+          d = ImageDraw.Draw(im)
+          d.rounded_rectangle((30,30,994,994), radius=190, outline=(212,171,82,255), width=18)
+          gold=(232,190,94,255)
+          # Pharmacy bowl
+          d.arc((260,570,764,820), 0, 180, fill=gold, width=35)
+          d.line((285,690,739,690), fill=gold, width=28)
+          # Serpent: smooth S curve
+          pts=[]
+          for i in range(300):
+              t=i/299
+              x=512 + 115*math.sin(2*math.pi*t)
+              y=240 + 390*t
+              pts.append((x,y))
+          d.line(pts, fill=gold, width=38, joint="curve")
+          # Serpent head
+          d.ellipse((470,185,554,270), fill=gold)
+          d.polygon([(490,205),(470,160),(520,185)], fill=gold)
+          # Staff
+          d.line((512,245,512,690), fill=(255,225,160,255), width=12)
+          im.convert("RGB").save("assets/icon/app_icon.png")
+          PY
 
-          sed -i '' 's/com\.example\.pharmaguide_egypt/com.pharmaguide.egypt/g' ios/Runner.xcodeproj/project.pbxproj
-
-      - name: Install dependencies
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: flutter pub get
-
-      - name: Validate Xcode project
+      - name: Install icon generator
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
-          plutil -lint ios/Runner.xcodeproj/project.pbxproj
-          xcodebuild -list -project ios/Runner.xcodeproj
+          flutter pub add --dev flutter_launcher_icons
+          cat >> pubspec.yaml <<'EOF'
 
-      - name: Save iOS project to GitHub
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f PharmaGuide_Egypt_v0_1/mobile/ios
-          git commit -m "Recreate clean iOS project" || echo "No changes"
-          git push
+          flutter_launcher_icons:
+            android: true
+            ios: true
+            image_path: assets/icon/app_icon.png
+            remove_alpha_ios: true
+          EOF
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Build Android
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+        run: flutter build apk --release
 
       - name: Build iOS
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: flutter build ios --release --no-codesign
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PharmaGuide-Egypt-Android
+          path: PharmaGuide_Egypt_v0_1/mobile/build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload iOS Build
         uses: actions/upload-artifact@v4
