@@ -8,7 +8,8 @@
 
 
 
-name: PharmaGuide Egypt Build
+
+name: PharmaGuide Egypt iOS and Android Build
 
 on:
   workflow_dispatch:
@@ -23,138 +24,135 @@ jobs:
   build:
     runs-on: macos-latest
 
+    defaults:
+      run:
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          token: ${{ github.token }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
-      - name: Create Android and iOS projects
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Prepare Flutter Platforms
         run: |
           flutter create --platforms=android,ios --no-pub .
 
-      - name: Install Flutter dependencies
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
+      - name: Install Dependencies
         run: |
-          for i in 1 2 3 4 5; do
-            if flutter pub get; then
-              break
-            fi
-            echo "Retry $i: waiting for pub.dev..."
-            sleep 20
-          done
           flutter pub get
 
-      - name: Install Pillow
+      - name: Generate App Icon
         run: |
-          python3 -m venv .venv
-          .venv/bin/python -m pip install --upgrade pip
-          .venv/bin/python -m pip install Pillow
+          python -m venv .venv
+          .venv/bin/pip install Pillow
 
-      - name: Create pharmacy icon
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: |
           mkdir -p assets/icon
 
-          ../../.venv/bin/python - <<'PY'
+          .venv/bin/python - <<'PY'
           from PIL import Image, ImageDraw
           import math
 
-          S = 1024
-          im = Image.new("RGBA", (S, S), (8, 65, 53, 255))
-          d = ImageDraw.Draw(im)
+          size = 1024
+          img = Image.new("RGB", (size, size), "#063D35")
+          draw = ImageDraw.Draw(img)
 
-          gold = (232, 190, 94, 255)
-          light = (255, 225, 160, 255)
-
-          d.rounded_rectangle(
-              (30, 30, 994, 994),
+          # Elegant gold border
+          draw.rounded_rectangle(
+              (65, 65, 959, 959),
               radius=190,
-              outline=gold,
-              width=18
+              outline="#D6B36A",
+              width=12
           )
 
           # Pharmacy bowl
-          d.arc((260, 550, 764, 850), 0, 180, fill=gold, width=38)
-          d.line((285, 700, 739, 700), fill=gold, width=30)
-
-          # Staff
-          d.line((512, 230, 512, 700), fill=light, width=13)
-
-          # Serpent
-          pts = []
-          for i in range(300):
-              t = i / 299
-              x = 512 + 105 * math.sin(2 * math.pi * t)
-              y = 260 + 380 * t
-              pts.append((x, y))
-
-          d.line(pts, fill=gold, width=42, joint="curve")
-
-          # Snake head
-          d.ellipse((465, 185, 559, 275), fill=gold)
-          d.polygon(
-              [(480, 215), (455, 165), (515, 195)],
-              fill=gold
+          draw.arc(
+              (290, 380, 735, 780),
+              start=5,
+              end=175,
+              fill="#D6B36A",
+              width=32
+          )
+          draw.line(
+              (310, 580, 715, 580),
+              fill="#D6B36A",
+              width=28
           )
 
-          im.convert("RGB").save("assets/icon/app_icon.png")
+          # Serpent
+          points = []
+          for i in range(180):
+              t = i / 179
+              x = 512 + 105 * math.sin(t * math.pi * 3)
+              y = 190 + t * 440
+              points.append((int(x), int(y)))
+
+          draw.line(points, fill="#E4C783", width=34, joint="curve")
+
+          # Serpent head
+          draw.ellipse(
+              (475, 155, 550, 230),
+              fill="#E4C783"
+          )
+
+          # Staff
+          draw.line(
+              (512, 190, 512, 760),
+              fill="#D6B36A",
+              width=15
+          )
+
+          img.save("assets/icon/app_icon.png")
           PY
 
-      - name: Install icon generator
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
+      - name: Generate Launcher Icons
         run: |
-          flutter pub add --dev flutter_launcher_icons
-
-      - name: Generate app icons
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: |
-          cat >> pubspec.yaml <<'EOF'
-
-          flutter_launcher_icons:
-            android: true
-            ios: true
-            image_path: assets/icon/app_icon.png
-            remove_alpha_ios: true
-          EOF
-
-          flutter pub get
           dart run flutter_launcher_icons
 
-      - name: Set app display name
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
+      - name: Set iOS App Name
         run: |
-          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'PharmaGuide Egypt'" ios/Runner/Info.plist || \
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'PharmaGuide Egypt'" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy \
+            -c "Set :CFBundleDisplayName 'PharmaGuide Egypt'" \
+            ios/Runner/Info.plist
 
-      - name: Validate projects
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
+      - name: Validate Project
         run: |
+          test -f lib/main.dart
+          test -f assets/icon/app_icon.png
+          test -f ios/Runner.xcodeproj/project.pbxproj
           test -f android/app/src/main/AndroidManifest.xml
-          plutil -lint ios/Runner.xcodeproj/project.pbxproj
-          xcodebuild -list -project ios/Runner.xcodeproj
 
-      - name: Save generated files
+      - name: Commit Generated Files
+        working-directory: .
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f PharmaGuide_Egypt_v0_1/mobile
-          git commit -m "Generate PharmaGuide platforms and icons" || echo "No changes"
-          git push
 
-      - name: Build Android
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: flutter build apk --release
+          git add PharmaGuide_Egypt_v0_1/mobile/ios
+          git add PharmaGuide_Egypt_v0_1/mobile/android
+          git add PharmaGuide_Egypt_v0_1/mobile/assets/icon
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Prepare PharmaGuide app platforms and icons"
+            git push
+          fi
+
+      - name: Build Android APK
+        run: |
+          flutter build apk --release
 
       - name: Build iOS
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: flutter build ios --release --no-codesign
+        run: |
+          flutter build ios --release --no-codesign
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
@@ -166,4 +164,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PharmaGuide-Egypt-iOS
-          path: PharmaGuide_Egypt_v0_1/mobile/build/ios/iphoneos/
+          path: PharmaGuide_Egypt_v0_1/mobile/build/ios/iphoneos/Runner.app
