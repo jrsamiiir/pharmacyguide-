@@ -2,6 +2,7 @@
 
 
 
+
 name: PharmaGuide Egypt iOS Build
 
 on:
@@ -33,12 +34,15 @@ jobs:
         run: |
           rm -rf ios
           flutter create --platforms=ios .
+          
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'PharmaGuide Egypt'" ios/Runner/Info.plist || \
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'PharmaGuide Egypt'" ios/Runner/Info.plist
+
+          sed -i '' 's/com\.example\.pharmaguide_egypt/com.pharmaguide.egypt/g' ios/Runner.xcodeproj/project.pbxproj
 
       - name: Install dependencies
         working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: |
-          flutter pub get
+        run: flutter pub get
 
       - name: Validate Xcode project
         working-directory: PharmaGuide_Egypt_v0_1/mobile
@@ -56,8 +60,7 @@ jobs:
 
       - name: Build iOS
         working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: |
-          flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign
 
       - name: Upload iOS Build
         uses: actions/upload-artifact@v4
