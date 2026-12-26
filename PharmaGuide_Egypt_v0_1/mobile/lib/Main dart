@@ -11,7 +11,10 @@ Future<void> main() async {
   const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
   if (supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty) {
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+    await Supabase.initialize(
+      url: supabaseUrl,
+      anonKey: supabaseKey,
+    );
     supabaseReady = true;
   }
 
@@ -156,7 +159,10 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF103B63), Color(0xFF1976B9)],
+                  colors: [
+                    Color(0xFF103B63),
+                    Color(0xFF1976B9),
+                  ],
                 ),
                 borderRadius: BorderRadius.circular(22),
               ),
@@ -204,7 +210,9 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 12),
 
             if (isLoading)
-              const Center(child: CircularProgressIndicator()),
+              const Center(
+                child: CircularProgressIndicator(),
+              ),
 
             if (searchError != null)
               Padding(
@@ -238,7 +246,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   title: Text(
                     name,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   subtitle: Text([
                     medicine['brand_name'] ?? '',
@@ -252,14 +262,18 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 22),
             const Text(
               'الأدوات والأقسام',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 12),
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: sections.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate:
+                  const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
@@ -323,7 +337,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(
                       'تعرض المعلومات الدوائية المنشورة فقط. '
                       'يجب مراجعة المصادر والمعلومات قبل الاعتماد السريري.',
-                      style: TextStyle(fontSize: 13, height: 1.5),
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
                     ),
                   ],
                 ),
@@ -333,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex.clamp(0, 2),
+        selectedIndex: selectedIndex.clamp(0, 2).toInt(),
         onDestinationSelected: (value) =>
             setState(() => selectedIndex = value),
         destinations: const [
