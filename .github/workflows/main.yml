@@ -1,5 +1,6 @@
 
-name: PharmaGuide Egypt Android Build
+
+name: PharmaGuide Egypt Build
 
 on:
   workflow_dispatch:
@@ -9,10 +10,10 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Flutter
@@ -20,22 +21,20 @@ jobs:
         with:
           channel: stable
 
-      - name: Generate Android platform
+      - name: Generate iOS platform
         working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: flutter create --platforms=android .
+        run: flutter create --platforms=ios .
 
       - name: Install dependencies
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: flutter pub get
 
-      - name: Build Android APK
+      - name: Build iOS without signing
         working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: flutter build apk --release -t lib/main.dart
+        run: flutter build ios --release --no-codesign
 
-      - name: Upload APK
+      - name: Upload iOS build
         uses: actions/upload-artifact@v4
         with:
-          name: PharmaGuide-Egypt-APK
-          path: PharmaGuide_Egypt_v0_1/mobile/build/app/outputs/flutter-apk/app-release.apk
-
-
+          name: PharmaGuide-Egypt-iOS
+          path: PharmaGuide_Egypt_v0_1/mobile/build/ios/iphoneos/
