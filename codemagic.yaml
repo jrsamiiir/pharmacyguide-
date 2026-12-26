@@ -1,0 +1,24 @@
+
+workflows:
+  pharmaguide-ios:
+    name: PharmaGuide Egypt iOS
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      flutter: stable
+      xcode: latest
+
+    scripts:
+      - name: Get Flutter packages
+        script: |
+          cd PharmaGuide_Egypt_v0_1/mobile
+          flutter pub get
+
+      - name: Build iOS
+        script: |
+          cd PharmaGuide_Egypt_v0_1/mobile
+          flutter build ios --release --no-codesign
+
+    artifacts:
+      - PharmaGuide_Egypt_v0_1/mobile/build/ios/iphoneos/Runner.app
