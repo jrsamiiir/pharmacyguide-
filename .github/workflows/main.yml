@@ -7,6 +7,7 @@
 
 
 
+
 name: PharmaGuide Egypt Build
 
 on:
@@ -36,45 +37,80 @@ jobs:
       - name: Create Android and iOS projects
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
-          flutter create --platforms=android,ios .
-          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'PharmaGuide Egypt'" ios/Runner/Info.plist || \
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'PharmaGuide Egypt'" ios/Runner/Info.plist
+          flutter create --platforms=android,ios --no-pub .
+
+      - name: Install Flutter dependencies
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+        run: |
+          for i in 1 2 3 4 5; do
+            if flutter pub get; then
+              break
+            fi
+            echo "Retry $i: waiting for pub.dev..."
+            sleep 20
+          done
+          flutter pub get
 
       - name: Install Pillow
         run: |
           python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install Pillow
 
       - name: Create pharmacy icon
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
           mkdir -p assets/icon
+
           ../../.venv/bin/python - <<'PY'
           from PIL import Image, ImageDraw
           import math
 
-          im = Image.new("RGBA", (1024,1024), (8,65,53,255))
+          S = 1024
+          im = Image.new("RGBA", (S, S), (8, 65, 53, 255))
           d = ImageDraw.Draw(im)
-          gold = (232,190,94,255)
 
-          d.rounded_rectangle((30,30,994,994), radius=190, outline=gold, width=18)
-          d.arc((260,550,764,850), 0, 180, fill=gold, width=38)
-          d.line((285,700,739,700), fill=gold, width=30)
-          d.line((512,230,512,700), fill=(255,225,160,255), width=13)
+          gold = (232, 190, 94, 255)
+          light = (255, 225, 160, 255)
 
+          d.rounded_rectangle(
+              (30, 30, 994, 994),
+              radius=190,
+              outline=gold,
+              width=18
+          )
+
+          # Pharmacy bowl
+          d.arc((260, 550, 764, 850), 0, 180, fill=gold, width=38)
+          d.line((285, 700, 739, 700), fill=gold, width=30)
+
+          # Staff
+          d.line((512, 230, 512, 700), fill=light, width=13)
+
+          # Serpent
           pts = []
           for i in range(300):
-              t = i/299
-              pts.append((512+105*math.sin(2*math.pi*t),260+380*t))
+              t = i / 299
+              x = 512 + 105 * math.sin(2 * math.pi * t)
+              y = 260 + 380 * t
+              pts.append((x, y))
+
           d.line(pts, fill=gold, width=42, joint="curve")
-          d.ellipse((465,185,559,275), fill=gold)
-          d.polygon([(480,215),(455,165),(515,195)], fill=gold)
+
+          # Snake head
+          d.ellipse((465, 185, 559, 275), fill=gold)
+          d.polygon(
+              [(480, 215), (455, 165), (515, 195)],
+              fill=gold
+          )
+
           im.convert("RGB").save("assets/icon/app_icon.png")
           PY
 
       - name: Install icon generator
         working-directory: PharmaGuide_Egypt_v0_1/mobile
-        run: flutter pub add --dev flutter_launcher_icons
+        run: |
+          flutter pub add --dev flutter_launcher_icons
 
       - name: Generate app icons
         working-directory: PharmaGuide_Egypt_v0_1/mobile
@@ -87,21 +123,29 @@ jobs:
             image_path: assets/icon/app_icon.png
             remove_alpha_ios: true
           EOF
+
           flutter pub get
           dart run flutter_launcher_icons
+
+      - name: Set app display name
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'PharmaGuide Egypt'" ios/Runner/Info.plist || \
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'PharmaGuide Egypt'" ios/Runner/Info.plist
 
       - name: Validate projects
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
           test -f android/app/src/main/AndroidManifest.xml
           plutil -lint ios/Runner.xcodeproj/project.pbxproj
+          xcodebuild -list -project ios/Runner.xcodeproj
 
       - name: Save generated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f PharmaGuide_Egypt_v0_1/mobile
-          git commit -m "Generate app platforms and pharmacy icons" || echo "No changes"
+          git commit -m "Generate PharmaGuide platforms and icons" || echo "No changes"
           git push
 
       - name: Build Android
@@ -112,13 +156,13 @@ jobs:
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: flutter build ios --release --no-codesign
 
-      - name: Upload Android
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: PharmaGuide-Egypt-Android
           path: PharmaGuide_Egypt_v0_1/mobile/build/app/outputs/flutter-apk/app-release.apk
 
-      - name: Upload iOS
+      - name: Upload iOS Build
         uses: actions/upload-artifact@v4
         with:
           name: PharmaGuide-Egypt-iOS
