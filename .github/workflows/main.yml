@@ -4,6 +4,7 @@
 
 
 
+
 name: PharmaGuide Egypt Build
 
 on:
@@ -22,40 +23,68 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          token: ${{ github.token }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
+      - name: Install Pillow
+        run: |
+          python3 -m pip install --user Pillow
+
       - name: Create pharmacy icon automatically
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
           mkdir -p assets/icon
+
           python3 - <<'PY'
-          import math
           from PIL import Image, ImageDraw
+          import math
+
           S = 1024
-          im = Image.new("RGBA", (S,S), (8,65,53,255))
+          im = Image.new("RGBA", (S, S), (8, 65, 53, 255))
           d = ImageDraw.Draw(im)
-          d.rounded_rectangle((30,30,994,994), radius=190, outline=(212,171,82,255), width=18)
-          gold=(232,190,94,255)
+
+          gold = (232, 190, 94, 255)
+          light_gold = (255, 225, 160, 255)
+
+          d.rounded_rectangle(
+              (30, 30, 994, 994),
+              radius=190,
+              outline=gold,
+              width=18
+          )
+
           # Pharmacy bowl
-          d.arc((260,570,764,820), 0, 180, fill=gold, width=35)
-          d.line((285,690,739,690), fill=gold, width=28)
-          # Serpent: smooth S curve
-          pts=[]
-          for i in range(300):
-              t=i/299
-              x=512 + 115*math.sin(2*math.pi*t)
-              y=240 + 390*t
-              pts.append((x,y))
-          d.line(pts, fill=gold, width=38, joint="curve")
-          # Serpent head
-          d.ellipse((470,185,554,270), fill=gold)
-          d.polygon([(490,205),(470,160),(520,185)], fill=gold)
+          d.arc((260, 550, 764, 850), 0, 180, fill=gold, width=38)
+          d.line((285, 700, 739, 700), fill=gold, width=30)
+
           # Staff
-          d.line((512,245,512,690), fill=(255,225,160,255), width=12)
+          d.line((512, 230, 512, 700), fill=light_gold, width=13)
+
+          # Serpent
+          pts = []
+          for i in range(300):
+              t = i / 299
+              x = 512 + 105 * math.sin(2 * math.pi * t)
+              y = 260 + 380 * t
+              pts.append((x, y))
+
+          d.line(pts, fill=gold, width=42, joint="curve")
+
+          # Snake head
+          d.ellipse((465, 185, 559, 275), fill=gold)
+          d.polygon(
+              [(480, 215), (455, 165), (515, 195)],
+              fill=gold
+          )
+
+          # Eye
+          d.ellipse((530, 210, 543, 223), fill=(8, 65, 53, 255))
+
           im.convert("RGB").save("assets/icon/app_icon.png")
           PY
 
@@ -63,6 +92,10 @@ jobs:
         working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: |
           flutter pub add --dev flutter_launcher_icons
+
+      - name: Configure app icons
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+        run: |
           cat >> pubspec.yaml <<'EOF'
 
           flutter_launcher_icons:
@@ -71,8 +104,29 @@ jobs:
             image_path: assets/icon/app_icon.png
             remove_alpha_ios: true
           EOF
+
           flutter pub get
           dart run flutter_launcher_icons
+
+      - name: Recreate clean iOS project
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+        run: |
+          rm -rf ios
+          flutter create --platforms=ios .
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'PharmaGuide Egypt'" ios/Runner/Info.plist || \
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'PharmaGuide Egypt'" ios/Runner/Info.plist
+
+      - name: Install dependencies
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+        run: flutter pub get
+
+      - name: Save generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f PharmaGuide_Egypt_v0_1/mobile
+          git commit -m "Generate PharmaGuide app icons and iOS project" || echo "No changes"
+          git push
 
       - name: Build Android
         working-directory: PharmaGuide_Egypt_v0_1/mobile
