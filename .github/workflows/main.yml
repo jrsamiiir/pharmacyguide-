@@ -1,4 +1,5 @@
 
+
 name: PharmaGuide Egypt Android Build
 
 on:
@@ -6,16 +7,10 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'PharmaGuide_Egypt_v0_1/mobile/**'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: PharmaGuide_Egypt_v0_1/mobile
 
     steps:
       - name: Checkout repository
@@ -27,10 +22,15 @@ jobs:
           channel: stable
 
       - name: Install dependencies
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
         run: flutter pub get
 
       - name: Build Android APK
-        run: flutter build apk --release
+        working-directory: PharmaGuide_Egypt_v0_1/mobile
+        run: |
+          echo "Checking Dart files:"
+          find . -maxdepth 3 -type f -iname "*.dart"
+          flutter build apk --release -t lib/Main.dart
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
